@@ -86,6 +86,12 @@ struct TrellisParams {
                                 //   speckle (issue #22). >0 forces that width (e.g. 1 for
                                 //   the thin-wall reference look, 2 for a thicker shell).
     int  decim    = -1;         // decimation cluster grid   (-1 => per-cascade default)
+    float min_part = -1.0f;     // --min-part FRAC: the postprocess drops mesh parts with fewer than
+                                //   FRAC x the largest part's faces. -1 => per-stage defaults (0.02
+                                //   after remesh, 0.03 after decimation); 0 keeps every part. Small
+                                //   but real detached parts (wheels, a lamp on a post) need a lower
+                                //   value than the decode floaters the defaults are tuned for.
+    float min_part_or(float stage_default) const { return min_part >= 0.0f ? min_part : stage_default; }
     int  tex      = -1;         // UV atlas size in px        (-1 => per-cascade default)
     int  tex_res  = -1;         // texture PBR resolution: -1 => auto (drop dense res-1024 tex to
                                 //   512, whose clean coarse PBR bakes onto the res-1024 mesh

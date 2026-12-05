@@ -587,7 +587,7 @@ int trellis_run_mv(const trellis::TrellisParams& cfg) {
         // default), not TRELLIS.2's res/512 auto-scale -- unless the user passes --band.
         const int dband = cfg.band > 0 ? cfg.band : 1;
         trellis::Mesh rm = trellis::remesh_narrow_band_dc(mesh.verts.data(), mesh.V(), mesh.faces.data(), mesh.F(), dbvh, so.res, dband);
-        if (rm.F() > 0) { trellis::clean_mesh(rm.V(), rm.faces); trellis::drop_small_components(rm.verts, rm.faces, 0.02f); }
+        if (rm.F() > 0) { trellis::clean_mesh(rm.V(), rm.faces); trellis::drop_small_components(rm.verts, rm.faces, cfg.min_part_or(0.02f)); }
         const std::vector<float>& dverts = rm.F() > 0 ? rm.verts : mesh.verts;
         const std::vector<int32_t>& dfaces = rm.F() > 0 ? rm.faces : mesh.faces;
         FILE* dfp = fopen(cfg.dump_post.c_str(), "wb");
@@ -624,7 +624,7 @@ int trellis_run_mv(const trellis::TrellisParams& cfg) {
         trellis::Mesh rm = trellis::remesh_narrow_band_dc(mesh.verts.data(), mesh.V(), mesh.faces.data(), mesh.F(), bvh, so.res, remesh_band);
         if (rm.F() > 0) {
             trellis::clean_mesh(rm.V(), rm.faces);
-            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, 0.02f);
+            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, cfg.min_part_or(0.02f));
             printf("  remesh postproc: dropped %d floater comps -> V=%d F=%d\n", ndrop, rm.V(), rm.F());
         }
         lap("remesh_dc + clean + drop_small_components");
@@ -639,7 +639,7 @@ int trellis_run_mv(const trellis::TrellisParams& cfg) {
             trellis::decimate_qem(sverts, (int)sverts.size()/3, sfaces, (int)sfaces.size()/3, 1000000, dv, df);
             trellis::weld_vertices(dv, df, nullptr, 1.0f / ((float)so.res * 8.0f));
             trellis::fill_small_holes(df);
-            int ndrop2 = trellis::drop_small_components(dv, df, 0.03f);
+            int ndrop2 = trellis::drop_small_components(dv, df, cfg.min_part_or(0.03f));
             if (ndrop2) printf("  decimated postproc: dropped %d more comps -> F=%d\n", ndrop2, (int)df.size()/3);
         }
         lap("decimate + weld + fill + drop");
@@ -1150,7 +1150,7 @@ int trellis_run(const trellis::TrellisParams& cfg) {
                                                           dbvh, so.res, dband);
         if (rm.F() > 0) {
             trellis::clean_mesh(rm.V(), rm.faces);
-            trellis::drop_small_components(rm.verts, rm.faces, 0.02f);
+            trellis::drop_small_components(rm.verts, rm.faces, cfg.min_part_or(0.02f));
         }
         const std::vector<float>&   dverts = rm.F() > 0 ? rm.verts : mesh.verts;
         const std::vector<int32_t>& dfaces = rm.F() > 0 ? rm.faces : mesh.faces;
@@ -1221,7 +1221,7 @@ int trellis_run(const trellis::TrellisParams& cfg) {
         // which keeps the mesh aligned to the voxel PBR volume for correct texture sampling).
         if (rm.F() > 0) {
             trellis::clean_mesh(rm.V(), rm.faces);
-            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, 0.02f);
+            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, cfg.min_part_or(0.02f));
             printf("  remesh postproc: dropped %d floater comps -> V=%d F=%d\n", ndrop, rm.V(), rm.F());
             fflush(stdout);
         }
@@ -1240,7 +1240,7 @@ int trellis_run(const trellis::TrellisParams& cfg) {
             // Second component pass on the decimated mesh: a hallucinated ground plane
             // survives the dense-mesh drop (it decimates to a large flat slab) but is a
             // small fraction here and disconnected from the body. Ref is a single component.
-            int ndrop2 = trellis::drop_small_components(dv, df, 0.03f);
+            int ndrop2 = trellis::drop_small_components(dv, df, cfg.min_part_or(0.03f));
             if (ndrop2) { printf("  decimated postproc: dropped %d more comps -> F=%d\n", ndrop2, (int)df.size()/3); fflush(stdout); }
         }
         const int dV = (int)dv.size()/3, dF = (int)df.size()/3;

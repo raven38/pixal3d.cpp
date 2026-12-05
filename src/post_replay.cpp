@@ -5,7 +5,9 @@
 //
 //   post-replay <dump.bin> <out.glb> [--box-uv] [--faces N] [--atlas T]
 //               [--decim GRID] [--no-weld] [--no-fill] [--no-remesh] [--no-bake]
-//               [--band N] [--no-snap] [--decimated MESH.bin]
+//               [--band N] [--no-snap] [--decimated MESH.bin] [--min-part FRAC]
+//   --min-part: drop parts below FRAC x the largest part's faces (default 0.02 after remesh,
+//               0.03 after decimation; 0 keeps every part). Same flag as trellis-cli.
 //   --decimated: decimate_qem を走らせず、既に間引いたメッシュ（i32 V,F; f32 verts; i32 faces、
 //                trellis-test-decimate-bench の出力）を読んで weld/fill/drop → bake へ進む。
 //                同じ dump から作った 2 つの間引き結果を、同じ bake で GLB にして比べるため。
@@ -14,6 +16,8 @@
 #include "remesh_dc.h"
 #include "mesh_glb.h"
 #include <chrono>
+#include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -47,6 +51,7 @@ int main(int argc, char** argv) {
     bool boxuv = false, do_weld = true, do_fill = true, do_bake = true, do_remesh = true, do_snap = true;
     int band = 1;
     int faces_target = 300000, atlas = 2048, decim = -1;
+    float min_part = -1.0f;   // --min-part FRAC (same meaning as trellis-cli's); -1 => 0.02 / 0.03
     const char* decimated = nullptr;
     for (int i = 3; i < argc; ++i) {
         std::string a = argv[i];
@@ -61,6 +66,13 @@ int main(int argc, char** argv) {
         else if (a == "--band" && i+1 < argc) band = atoi(argv[++i]);
         else if (a == "--no-snap") do_snap = false;
         else if (a == "--decimated" && i+1 < argc) decimated = argv[++i];
+        else if (a == "--min-part" && i+1 < argc) {
+            const char* v = argv[++i]; char* end = nullptr;
+            min_part = std::strtof(v, &end);
+            if (!end || *end || !std::isfinite(min_part) || min_part < 0.0f || min_part >= 1.0f) {
+                fprintf(stderr, "--min-part expects a fraction in [0, 1), got '%s'\n", v); return 1;
+            }
+        }
     }
 
     FILE* f = fopen(dump, "rb");
@@ -99,7 +111,7 @@ int main(int argc, char** argv) {
         if (rm.F() > 0) {
             trellis::clean_mesh(rm.V(), rm.faces);
             audit("clean_mesh", rm.faces);
-            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, 0.02f);
+            int ndrop = trellis::drop_small_components(rm.verts, rm.faces, min_part >= 0.0f ? min_part : 0.02f);
             printf("  [clean+drop %.1fs] dropped=%d\n", now()-t, ndrop); t = now();
             audit("drop_components", rm.faces);
         }
@@ -130,7 +142,7 @@ int main(int argc, char** argv) {
         audit("weld2", df);
         trellis::fill_small_holes(df);
         audit("fill2", df);
-        int ndrop2 = trellis::drop_small_components(dv, df, 0.03f);
+        int ndrop2 = trellis::drop_small_components(dv, df, min_part >= 0.0f ? min_part : 0.03f);
         if (ndrop2) printf("  dropped %d more comps\n", ndrop2);
         audit("drop2", df);
     }

@@ -126,6 +126,7 @@ The most useful ones:
 | `--bg-removal threshold\|birefnet` | default **auto**: pre-matted images keep their alpha, otherwise the BiRefNet matte (~13s on GPU). The plain white-bg keyer cuts specular highlights out of the alpha — the flow then generates holes there — so it is opt-in only |
 | `--no-texture` | geometry only |
 | `--decim GRID` | legacy cluster-grid decimation (default: quadric simplify to 300K faces @1024 / 150K @512; `0` = keep the full-res mesh) |
+| `--min-part FRAC` | drop mesh parts with fewer than FRAC × the largest part's faces (default: 0.02 after remesh, 0.03 after decimation; `0` keeps every part). Lower it when small but real detached parts (wheels, a lamp on a post) disappear |
 | `--atlas PX` | UV atlas size (default 2048 @1024 / 1024 @512) |
 | `--box-uv` | voxel-native 6-way box projection instead of the default xatlas unwrap (O(faces), faster, looser packing) |
 | `--seed N` | RNG seed |
@@ -441,7 +442,7 @@ f16 tensor APIs are available from M2 on; on M1 use `TRELLIS_FA_FAST=1`
 
 | tool | purpose |
 |------|---------|
-| `post-replay <dump.bin> <out.glb>` | re-run the whole postprocess from a `TRELLIS_DUMP_POST` dump in seconds (flags: `--no-remesh`, `--band`, `--no-snap`, `--box-uv`, `--faces`, `--atlas`, …) |
+| `post-replay <dump.bin> <out.glb>` | re-run the whole postprocess from a `TRELLIS_DUMP_POST` dump in seconds (flags: `--no-remesh`, `--band`, `--no-snap`, `--box-uv`, `--faces`, `--atlas`, `--min-part`, …) |
 | `tools/glb_metrics.py` | CPU geometry/UV/material metrics (components, boundary edges, winding, texel density, doubleSided/WebP flags) for ours-vs-reference GLB comparison |
 | `tools/render_glb.py` / `render_glb_fast.py` | quick multi-view flat renders |
 | `tools/mv_preview/` | PBR-correct GLB previews via the `<model-viewer>` web component (see its README) |

@@ -95,6 +95,10 @@ void print_usage(const char* argv0, bool server) {
         "                          res-1024 outer-skin speckle; N forces that width)\n"
         "      --decim GRID        legacy cluster-grid decimation (default: quadric\n"
         "                          simplify to 300K faces @1024 / 150K @512; 0 = none)\n"
+        "      --min-part FRAC     drop mesh parts with fewer than FRAC x the largest part's\n"
+        "                          faces (default: 0.02 after remesh, 0.03 after decimation;\n"
+        "                          0 keeps every part -- for wheels and other small but real\n"
+        "                          detached parts)\n"
         "      --atlas PX          UV atlas size (default 2048 @1024 / 1024 @512)\n"
         "      --tex-res N         texture PBR resolution 512/1024 (default: auto — drops\n"
         "                          a dense res-1024 decode to a clean res-512 PBR volume)\n"
@@ -193,6 +197,9 @@ bool parse_args(int argc, char** argv, TrellisParams& p) {
         else if (a == "--dump-post")            { const char* v = need(a.c_str()); if (!v) return false; p.dump_post = v; }
         else if (a == "--band")                 { const char* v = need(a.c_str()); if (!v) return false; p.band = atoi(v); }
         else if (a == "--decim")                { const char* v = need(a.c_str()); if (!v) return false; p.decim = atoi(v); }
+        else if (a == "--min-part")             { const char* v = need(a.c_str()); if (!v) return false;
+                                                  if (!parse_float_strict(v, p.min_part) || !std::isfinite(p.min_part) || p.min_part < 0.0f || p.min_part >= 1.0f) {
+                                                      fprintf(stderr, "[trellis] --min-part expects a fraction in [0, 1), got '%s'\n", v); return false; } }
         else if (a == "--atlas" || a == "--tex"){ const char* v = need(a.c_str()); if (!v) return false; p.tex = atoi(v); }
         else if (a == "--tex-res")              { const char* v = need(a.c_str()); if (!v) return false; p.tex_res = atoi(v); }
         else if (a == "--webp")                 { const char* v = need(a.c_str()); if (!v) return false;
