@@ -538,12 +538,18 @@ Pixal3dCondSlatPlan pixal3d_cond_slat_plan(const Pixal3dSlatCondParams& prm, int
     return p;
 }
 
+bool pixal3d_backend_max_size_is_hard(const char* backend_name) {
+    return !(backend_name && std::strncmp(backend_name, "Vulkan", 6) == 0);
+}
+
 // Logs the plan and refuses it before any allocation when a single tensor exceeds the backend's
 // per-buffer limit (ggml_backend_get_max_size), instead of an allocator failure mid-graph.
+// Only where that limit is hard (pixal3d_backend_max_size_is_hard); elsewhere it is logged.
 static void cond_slat_preflight(ggml_backend_t be, const Pixal3dSlatCondParams& prm, int64_t NT,
                                 bool sparse, Pixal3dCondStats& st) {
     const Pixal3dCondSlatPlan p = pixal3d_cond_slat_plan(prm, NT, sparse);
     const uint64_t limit = (uint64_t)ggml_backend_get_max_size(be);
+    const bool hard = pixal3d_backend_max_size_is_hard(ggml_backend_name(be));
     st.largest_planned_bytes = p.largest_bytes;
     st.backend_max_buffer = limit;
     char lim[32];
@@ -553,7 +559,10 @@ static void cond_slat_preflight(ggml_backend_t be, const Pixal3dSlatCondParams& 
            " backend per-buffer limit %s, host proj %.1f MiB\n",
            prm.S, prm.naf_T, prm.R, (long long)NT, sparse ? "sparse gather" : "DENSE R^3",
            p.chunked ? "chunked" : "single graph", p.largest_bytes / 1048576.0, p.what, lim, p.host_proj_bytes / 1048576.0);
-    if (p.largest_bytes > limit)
+    if (p.largest_bytes > limit && !hard)
+        printf("      [cond-mem] %s reports a soft max size (allocation batching block); the %.1f MiB tensor "
+               "gets its own buffer\n", ggml_backend_name(be), p.largest_bytes / 1048576.0);
+    if (p.largest_bytes > limit && hard)
         throw std::runtime_error("pixal3d_cond_slat_gpu: planned " + std::string(p.what) + " of " +
                                  std::to_string(p.largest_bytes >> 20) + " MiB exceeds the backend per-buffer limit of " +
                                  std::to_string(limit >> 20) + " MiB (S=" + std::to_string(prm.S) + " T=" +

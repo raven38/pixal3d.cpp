@@ -59,8 +59,9 @@ struct Pixal3dCondStats {
     int views = 0;
     // pixal3d_cond_slat_gpu preflight (#82): the largest single device tensor it plans to create
     // (uint64, computed before any allocation) and the backend's per-buffer limit
-    // (ggml_backend_get_max_size: maxStorageBufferBindingSize on WebGPU). A plan above the limit
-    // throws before allocating instead of surfacing as an allocator/OOM failure.
+    // (ggml_backend_get_max_size: maxStorageBufferBindingSize on WebGPU). A plan above a hard limit
+    // (pixal3d_backend_max_size_is_hard) throws before allocating instead of surfacing as an
+    // allocator/OOM failure.
     uint64_t largest_planned_bytes = 0;
     uint64_t backend_max_buffer = 0;
 };
@@ -106,6 +107,13 @@ struct Pixal3dCondSlatPlan {
     uint64_t host_proj_bytes = 0;   // the [tokens, 2048] f32 host result
 };
 Pixal3dCondSlatPlan pixal3d_cond_slat_plan(const Pixal3dSlatCondParams& prm, int64_t tokens, bool sparse);
+// Whether ggml_backend_get_max_size is a hard per-tensor limit on this backend (by backend name),
+// i.e. whether a plan above it must be refused. WebGPU (maxStorageBufferBindingSize) and Metal
+// (maxBufferLength) cannot hold a larger tensor. Vulkan reports its suballocation block (1 GiB by
+// default) -- a batching size, not a limit: ggml-alloc gives a larger tensor its own chunk and the
+// driver allocates it up to maxMemoryAllocationSize. Refusing there would stop the default S=1024
+// conditioning (DINOv3 scores, 1026.5 MiB) on every Vulkan device.
+bool pixal3d_backend_max_size_is_hard(const char* backend_name);
 
 // Computes the Pixal3D SLAT-stage (shape/texture) fused condition from V posed
 // views (view 0 = main/front view). Per view: ImageNet-normalize -> dinov3_encode(S)

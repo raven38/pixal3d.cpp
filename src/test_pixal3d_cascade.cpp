@@ -164,6 +164,13 @@ static void memory_plan() {
     CHECK(t.chunked, "T=1024 must always take the chunked NAF path (a full [1024, 1024^2] map is 4 GiB)");
     CHECK(pixal3d_cond_slat_plan(P(1024, 64, 1024, 0), 1LL << 31, true).largest_bytes == (uint64_t)1024 * (1ULL << 31) * 4,
           "plan arithmetic must stay in uint64 (no 32-bit wrap)");
+    // The preflight may only refuse where the backend's max size is a real per-tensor limit. Vulkan's
+    // is the 1 GiB suballocation block, which the S=1024 DINOv3 scores above already exceed.
+    CHECK(!pixal3d_backend_max_size_is_hard("Vulkan0"), "Vulkan's max size is a soft batching block, not a limit");
+    CHECK(pixal3d_backend_max_size_is_hard("WebGPU"), "WebGPU's max size is the binding limit");
+    CHECK(pixal3d_backend_max_size_is_hard("MTL0"), "Metal's max size is maxBufferLength");
+    CHECK(pixal3d_backend_max_size_is_hard("CUDA0") && pixal3d_backend_max_size_is_hard("CPU"),
+          "other backends keep the hard check");
 }
 
 static bool exists(const std::string& p) { struct stat st; return stat(p.c_str(), &st) == 0; }
