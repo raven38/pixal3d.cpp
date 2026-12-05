@@ -6,6 +6,7 @@
 //                        seed/resolution/uv fields -> model/gltf-binary.
 
 import { apiBase, loadConfig } from "./config";
+import { toServerImage } from "./image";
 import type { Capabilities, GenParams } from "./types";
 
 async function base(): Promise<string> {
@@ -90,7 +91,7 @@ export async function generate(
 ): Promise<GenerateResult> {
   const res = await fetch(`${await base()}/generate`, {
     method: "POST",
-    body: toForm(image, params),
+    body: toForm(await toServerImage(image), params),
     signal,
   });
   return parseGenerateResponse(res);
@@ -118,7 +119,7 @@ export async function generateSingleView(
     throw new Error("single-view camera FOV must satisfy 0 < fov < pi radians");
   }
   const fd = new FormData();
-  fd.append("image", image, "input.png");
+  fd.append("image", await toServerImage(image), "input.png");
   fd.append("fov", String(params.fov));
   fd.append("seed", String(params.seed));
   fd.append("resolution", "1024");
@@ -222,9 +223,12 @@ export async function generateMultiview(
   signal?: AbortSignal,
 ): Promise<GenerateResult> {
   if (transforms) await validateMultiviewTransforms(transforms);
+  const converted = await Promise.all(
+    views.map(async (view) => ({ ...view, blob: await toServerImage(view.blob) })),
+  );
   const res = await fetch(`${await base()}/generate-mv`, {
     method: "POST",
-    body: toMultiviewForm(transforms, views, params),
+    body: toMultiviewForm(transforms, converted, params),
     signal,
   });
   return parseGenerateResponse(res);
@@ -253,7 +257,7 @@ export async function generateTrellis2Multiview(
   fd.append("resolution", String(params.resolution));
   fd.append("uv", params.uv);
   if (params.bgRemoval !== "auto") fd.append("bg_removal", params.bgRemoval);
-  images.forEach((image, i) => fd.append(`image${i}`, image, `view${String(i).padStart(2, "0")}.png`));
+  (await Promise.all(images.map(toServerImage))).forEach((image, i) => fd.append(`image${i}`, image, `view${String(i).padStart(2, "0")}.png`));
   const res = await fetch(`${await base()}/generate-trellis2-mv`, {
     method: "POST",
     body: fd,
